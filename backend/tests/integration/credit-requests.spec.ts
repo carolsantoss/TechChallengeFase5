@@ -672,7 +672,7 @@ describe('Credit APIs Integration (Cliente, Analista, Histórico, Dashboard)', (
   });
 
   it.skipIf(!process.env.RUN_PG_TRIGGER_TESTS)(
-    'blocks UPDATE and DELETE on status_history via PostgreSQL trigger',
+    'blocks UPDATE/DELETE on status_history via trigger and blocks deleting user with history via ON DELETE RESTRICT',
     async () => {
       await expect(
         prisma.$executeRawUnsafe(`UPDATE "status_history" SET observation = 'tampered'`),
@@ -680,6 +680,12 @@ describe('Credit APIs Integration (Cliente, Analista, Histórico, Dashboard)', (
 
       await expect(
         prisma.$executeRawUnsafe(`DELETE FROM "status_history"`),
+      ).rejects.toThrow();
+
+      await expect(
+        prisma.$executeRawUnsafe(
+          `DELETE FROM "users" WHERE id IN (SELECT DISTINCT changed_by_id FROM "status_history" WHERE changed_by_id IS NOT NULL)`,
+        ),
       ).rejects.toThrow();
     },
   );
