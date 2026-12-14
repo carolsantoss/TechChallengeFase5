@@ -53,19 +53,19 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/analista/dashboard',
     name: 'analyst-dashboard',
-    component: () => import('@/components/PlaceholderView.vue'),
+    component: () => import('@/modules/analyst/AnalystDashboardView.vue'),
     meta: { roles: ['ANALISTA'] },
   },
   {
     path: '/analista/solicitacoes',
     name: 'analyst-queue',
-    component: () => import('@/components/PlaceholderView.vue'),
+    component: () => import('@/modules/analyst/AnalystQueueView.vue'),
     meta: { roles: ['ANALISTA'] },
   },
   {
     path: '/analista/solicitacoes/:id',
     name: 'analyst-request-detail',
-    component: () => import('@/components/PlaceholderView.vue'),
+    component: () => import('@/modules/analyst/AnalystRequestDetailView.vue'),
     meta: { roles: ['ANALISTA'] },
   },
 ];
