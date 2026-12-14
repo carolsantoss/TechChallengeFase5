@@ -21,6 +21,7 @@ Plataforma Full Stack (MVP) para simulação, solicitação, análise, aprovaç�
   - [ADR 003 — Histórico Imutável com Trigger SQL](docs/adr/003-historico-imutavel-trigger.md)
   - [ADR 004 — Segurança JWT, RBAC, Anti-IDOR e LGPD](docs/adr/004-seguranca-rbac-lgpd.md)
   - [ADR 005 — Storage S3-Compatible (MinIO / R2) e Deploy Cloud](docs/adr/005-storage-e-deploy-cloud.md)
+  - [ADR 006 — Banco de Dados Relacional PostgreSQL 16](docs/adr/006-banco-postgresql.md)
 
 ## Como Rodar Localmente com Docker
 
