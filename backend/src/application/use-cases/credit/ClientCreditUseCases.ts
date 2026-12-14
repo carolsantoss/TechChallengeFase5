@@ -5,6 +5,7 @@ import { CreditRequestPresenter } from '../../dtos/CreditRequestPresenter.js';
 import type { ICreditRequestRepository } from '../../interfaces/ICreditRequestRepository.js';
 import type { IUserRepository } from '../../interfaces/IUserRepository.js';
 import { findAuthorizedCreditRequest } from './creditRequestAccess.js';
+import { PROPOSAL_EXPIRATION_OBSERVATION } from './ExpireOverdueProposalsUseCase.js';
 
 export class ListClientCreditRequestsUseCase {
   constructor(private readonly creditRequestRepository: ICreditRequestRepository) {}
@@ -29,10 +30,26 @@ export class GetCreditRequestDetailUseCase {
   constructor(private readonly creditRequestRepository: ICreditRequestRepository) {}
 
   public async execute(params: { id: string; actorId: string; actorRole: UserRole }) {
-    const record = await findAuthorizedCreditRequest(this.creditRequestRepository, params.id, {
+    let record = await findAuthorizedCreditRequest(this.creditRequestRepository, params.id, {
       id: params.actorId,
       role: params.actorRole,
     });
+
+    if (
+      record.status === 'APROVADA' &&
+      record.expiresAt &&
+      record.expiresAt.getTime() < Date.now()
+    ) {
+      record = await this.creditRequestRepository.transitionStatus({
+        creditRequestId: record.id,
+        previousStatus: record.status,
+        newStatus: 'CANCELADA',
+        changedById: null,
+        changedByLabel: 'Sistema',
+        observation: PROPOSAL_EXPIRATION_OBSERVATION,
+      });
+    }
+
     return CreditRequestPresenter.toDetail(record);
   }
 }
