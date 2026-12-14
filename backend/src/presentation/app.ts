@@ -10,17 +10,23 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
+import type { ICreditRequestRepository } from '../application/interfaces/ICreditRequestRepository.js';
 import type { IPasswordHasher } from '../application/interfaces/IPasswordHasher.js';
 import type { IUserRepository } from '../application/interfaces/IUserRepository.js';
 import { env } from '../infrastructure/config/env.js';
 import { prisma } from '../infrastructure/database/prisma.js';
+import { PrismaCreditRequestRepository } from '../infrastructure/repositories/PrismaCreditRequestRepository.js';
 import { PrismaUserRepository } from '../infrastructure/repositories/PrismaUserRepository.js';
 import { Argon2PasswordHasher } from '../infrastructure/security/Argon2PasswordHasher.js';
 import { globalErrorHandler } from './http/errorHandler.js';
+import { buildAnalystRoutes } from './http/routes/analyst.routes.js';
 import { buildAuthRoutes } from './http/routes/auth.routes.js';
+import { buildCreditRequestRoutes } from './http/routes/creditRequest.routes.js';
+import { buildSimulationRoutes } from './http/routes/simulation.routes.js';
 
 export interface AppDependencies {
   userRepository?: IUserRepository;
+  creditRequestRepository?: ICreditRequestRepository;
   passwordHasher?: IPasswordHasher;
 }
 
@@ -88,11 +94,24 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
   });
 
   const userRepository = deps.userRepository ?? new PrismaUserRepository(prisma);
+  const creditRequestRepository =
+    deps.creditRequestRepository ?? new PrismaCreditRequestRepository(prisma);
   const passwordHasher = deps.passwordHasher ?? new Argon2PasswordHasher();
 
   await app.register(buildAuthRoutes({ userRepository, passwordHasher }), {
     prefix: '/api/auth',
   });
+  await app.register(buildSimulationRoutes(), {
+    prefix: '/api/simulations',
+  });
+  await app.register(
+    buildCreditRequestRoutes({ creditRequestRepository, userRepository }),
+    { prefix: '/api/credit-requests' },
+  );
+  await app.register(
+    buildAnalystRoutes({ creditRequestRepository, userRepository }),
+    { prefix: '/api/analyst' },
+  );
 
   return app;
 }
