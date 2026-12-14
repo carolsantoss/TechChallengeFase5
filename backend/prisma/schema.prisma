@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CLIENTE
+  ANALISTA
+}
+
+enum CreditModality {
+  EMPRESTIMO_PESSOAL
+  CREDITO_CONSIGNADO
+  FINANCIAMENTO_VEICULO
+  AUMENTO_LIMITE_CARTAO
+  CAPITAL_GIRO_MEI
+  CREDITO_GARANTIA_IMOVEL
+  ANTECIPACAO_FGTS
+}
+
+enum RiskLevel {
+  BAIXO
+  MEDIO
+  ALTO
+}
+
+enum CreditStatus {
+  SOLICITADA
+  EM_ANALISE
+  PENDENTE_DOCUMENTACAO
+  APROVADA
+  REPROVADA
+  CONTRATADA
+  CANCELADA
+}
+
+enum DocumentType {
+  IDENTIDADE
+  RENDA
+  COMPLEMENTAR
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  cpf          String   @unique @db.VarChar(11)
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(CLIENTE)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  clientRequests  CreditRequest[] @relation("ClientCreditRequests")
+  analystRequests CreditRequest[] @relation("AnalystCreditRequests")
+  decidedProposals Proposal[]     @relation("ProposalDecider")
+  uploadedFiles   Attachment[]    @relation("AttachmentUploader")
+  comments        Comment[]       @relation("CommentAuthor")
+  statusChanges   StatusHistory[] @relation("StatusChanger")
+
+  @@map("users")
+}
+
+model CreditRequest {
+  id                        String         @id @default(uuid()) @db.Uuid
+  clientId                  String         @map("client_id") @db.Uuid
+  analystId                 String?        @map("analyst_id") @db.Uuid
+  modality                  CreditModality
+  purpose                   String
+  requestedAmountCents      BigInt         @map("requested_amount_cents")
+  installments              Int
+  monthlyIncomeCents        BigInt         @map("monthly_income_cents")
+  estimatedInterestRate     Decimal        @map("estimated_interest_rate") @db.Decimal(6, 4)
+  estimatedInstallmentCents BigInt         @map("estimated_installment_cents")
+  totalCostCents            BigInt         @map("total_cost_cents")
+  incomeCommitmentRatio     Decimal        @map("income_commitment_ratio") @db.Decimal(5, 4)
+  incomeCommitmentAlert     Boolean        @map("income_commitment_alert")
+  riskLevel                 RiskLevel?     @map("risk_level")
+  status                    CreditStatus   @default(SOLICITADA)
+  approvedAt                DateTime?      @map("approved_at")
+  expiresAt                 DateTime?      @map("expires_at")
+  createdAt                 DateTime       @default(now()) @map("created_at")
+  updatedAt                 DateTime       @updatedAt @map("updated_at")
+
+  client        User            @relation("ClientCreditRequests", fields: [clientId], references: [id], onDelete: Restrict)
+  analyst       User?           @relation("AnalystCreditRequests", fields: [analystId], references: [id], onDelete: SetNull)
+  proposal      Proposal?
+  attachments   Attachment[]
+  comments      Comment[]
+  statusHistory StatusHistory[]
+
+  @@index([clientId])
+  @@index([analystId])
+  @@index([status])
+  @@index([modality])
+  @@index([riskLevel])
+  @@index([expiresAt])
+  @@map("credit_requests")
+}
+
+model Proposal {
+  id                     String   @id @default(uuid()) @db.Uuid
+  creditRequestId        String   @unique @map("credit_request_id") @db.Uuid
+  approvedAmountCents    BigInt?  @map("approved_amount_cents")
+  monthlyInterestRate    Decimal? @map("monthly_interest_rate") @db.Decimal(6, 4)
+  installments           Int?
+  installmentAmountCents BigInt?  @map("installment_amount_cents")
+  totalCostCents         BigInt?  @map("total_cost_cents")
+  rejectionReason        String?  @map("rejection_reason") @db.Text
+  decidedById            String   @map("decided_by_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at")
+
+  creditRequest CreditRequest @relation(fields: [creditRequestId], references: [id], onDelete: Cascade)
+  decidedBy     User          @relation("ProposalDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@map("proposals")
+}
+
+model Attachment {
+  id              String       @id @default(uuid()) @db.Uuid
+  creditRequestId String       @map("credit_request_id") @db.Uuid
+  uploadedById    String       @map("uploaded_by_id") @db.Uuid
+  docType         DocumentType @map("doc_type")
+  storageKey      String       @map("storage_key")
+  originalName    String       @map("original_name")
+  mimeType        String       @map("mime_type")
+  sizeBytes       Int          @map("size_bytes")
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  creditRequest CreditRequest @relation(fields: [creditRequestId], references: [id], onDelete: Cascade)
+  uploadedBy    User          @relation("AttachmentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([creditRequestId])
+  @@map("attachments")
+}
+
+model Comment {
+  id              String   @id @default(uuid()) @db.Uuid
+  creditRequestId String   @map("credit_request_id") @db.Uuid
+  authorId        String   @map("author_id") @db.Uuid
+  content         String   @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  creditRequest CreditRequest @relation(fields: [creditRequestId], references: [id], onDelete: Cascade)
+  author        User          @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([creditRequestId])
+  @@map("comments")
+}
+
+model StatusHistory {
+  id              String        @id @default(uuid()) @db.Uuid
+  creditRequestId String        @map("credit_request_id") @db.Uuid
+  previousStatus  CreditStatus? @map("previous_status")
+  newStatus       CreditStatus  @map("new_status")
+  changedById     String?       @map("changed_by_id") @db.Uuid
+  changedByLabel  String        @map("changed_by_label")
+  observation     String?       @db.Text
+  changedAt       DateTime      @default(now()) @map("changed_at")
+
+  creditRequest CreditRequest @relation(fields: [creditRequestId], references: [id], onDelete: Restrict)
+  changedBy     User?         @relation("StatusChanger", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([creditRequestId])
+  @@index([changedAt])
+  @@map("status_history")
+}
