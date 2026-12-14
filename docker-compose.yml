@@ -49,6 +49,46 @@ services:
       exit 0;
       "
 
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: libera-ai-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: 3333
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-libera_ai}:${POSTGRES_PASSWORD:-libera_ai_secret}@postgres:5432/${POSTGRES_DB:-libera_ai_db}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-libera-ai-local-docker-jwt-secret-2026}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin_secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-libera-ai-attachments}
+      MINIO_FORCE_PATH_STYLE: "true"
+    ports:
+      - "3333:3333"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3333}
+    container_name: libera-ai-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
 volumes:
   postgres_data:
   minio_data:
