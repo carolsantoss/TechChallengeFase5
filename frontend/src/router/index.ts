@@ -29,25 +29,25 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/simulador',
     name: 'simulator',
-    component: () => import('@/components/PlaceholderView.vue'),
+    component: () => import('@/modules/client/SimulatorView.vue'),
     meta: { public: true },
   },
   {
     path: '/cliente',
     name: 'client-requests',
-    component: () => import('@/components/PlaceholderView.vue'),
+    component: () => import('@/modules/client/MyRequestsView.vue'),
     meta: { roles: ['CLIENTE'] },
   },
   {
     path: '/cliente/solicitar',
     name: 'client-new-request',
-    component: () => import('@/components/PlaceholderView.vue'),
+    component: () => import('@/modules/client/NewRequestView.vue'),
     meta: { roles: ['CLIENTE'] },
   },
   {
     path: '/cliente/solicitacoes/:id',
     name: 'client-request-detail',
-    component: () => import('@/components/PlaceholderView.vue'),
+    component: () => import('@/modules/client/ClientRequestDetailView.vue'),
     meta: { roles: ['CLIENTE'] },
   },
   {
