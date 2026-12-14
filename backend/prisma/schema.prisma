@@ -161,7 +161,7 @@ model StatusHistory {
   changedAt       DateTime      @default(now()) @map("changed_at")
 
   creditRequest CreditRequest @relation(fields: [creditRequestId], references: [id], onDelete: Restrict)
-  changedBy     User?         @relation("StatusChanger", fields: [changedById], references: [id], onDelete: SetNull)
+  changedBy     User?         @relation("StatusChanger", fields: [changedById], references: [id], onDelete: Restrict)
 
   @@index([creditRequestId])
   @@index([changedAt])

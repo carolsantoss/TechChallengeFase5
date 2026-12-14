@@ -14,6 +14,8 @@ Em um setor regulado como o crédito bancário, cada transição de status da so
 ## Decisão
 Gravar cada mudança de status na tabela `status_history` dentro da mesma transação ACID (`prisma.$transaction`) da atualização da solicitação e criar a trigger SQL `trg_status_history_immutable` na migration inicial do PostgreSQL, lançando exceção em qualquer tentativa de `UPDATE` ou `DELETE`.
 
+Além disso, a chave estrangeira `status_history.changed_by_id -> users.id` utiliza `ON DELETE RESTRICT` (migration `status_history_fk_restrict`): a exclusão física de usuários que participaram de transições de crédito **não é suportada**, garantindo que o histórico nunca sofra `SET NULL` implícito nem perca a referência de auditoria.
+
 ## Prós e Contras
 **Prós:**
 - Imutabilidade garantida no nível do SGBD, independentemente da camada de aplicação.

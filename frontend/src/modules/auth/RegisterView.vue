@@ -118,8 +118,8 @@ async function handleSubmit() {
             v-model="password"
             type="password"
             required
-            minlength="6"
-            placeholder="Mínimo 6 caracteres"
+            minlength="8"
+            placeholder="Mínimo 8 caracteres"
             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
           />
         </div>
