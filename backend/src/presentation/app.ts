@@ -39,7 +39,12 @@ export interface AppDependencies {
 
 export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: env.NODE_ENV !== 'test',
+    logger:
+      env.NODE_ENV === 'test'
+        ? false
+        : {
+            redact: ['req.headers.authorization', 'req.headers.cookie'],
+          },
   });
 
   app.setValidatorCompiler(validatorCompiler);

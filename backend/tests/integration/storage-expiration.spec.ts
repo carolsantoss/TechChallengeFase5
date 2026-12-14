@@ -341,6 +341,22 @@ describe('Storage (Upload/Download) & 7-Day Proposal Expiration', () => {
     expect(invalidRes.statusCode).toBe(422);
     expect(invalidRes.json().code).toBe('INVALID_FILE_TYPE');
 
+    // 1b. Tipo MIME falsificado (declara PDF mas bytes não são %PDF-) -> 422 INVALID_FILE_SIGNATURE
+    const spoofedPdf = buildMultipartPayload({
+      filename: 'spoofed.pdf',
+      mimeType: 'application/pdf',
+      content: Buffer.from('MZ-fake-executable-content'),
+      docType: 'IDENTIDADE',
+    });
+    const spoofedRes = await app.inject({
+      method: 'POST',
+      url: `/api/credit-requests/${reqId}/attachments`,
+      headers: { authorization: `Bearer ${clientAToken}`, ...spoofedPdf.headers },
+      payload: spoofedPdf.payload,
+    });
+    expect(spoofedRes.statusCode).toBe(422);
+    expect(spoofedRes.json().code).toBe('INVALID_FILE_SIGNATURE');
+
     // 2. Tamanho > 5MB -> 413
     const tooLarge = buildMultipartPayload({
       filename: 'huge.pdf',
@@ -356,10 +372,10 @@ describe('Storage (Upload/Download) & 7-Day Proposal Expiration', () => {
     });
     expect(largeRes.statusCode).toBe(413);
 
-    // 3. Upload válido (PDF) -> 201
+    // 3. Upload válido (PDF) com tentativa de path traversal no nome -> sanitizado -> 201
     const pdfBytes = Buffer.from('%PDF-1.4 sample content');
     const validUpload = buildMultipartPayload({
-      filename: 'holerite.pdf',
+      filename: '../../etc/holerite.pdf',
       mimeType: 'application/pdf',
       content: pdfBytes,
       docType: 'RENDA',
@@ -371,6 +387,7 @@ describe('Storage (Upload/Download) & 7-Day Proposal Expiration', () => {
       payload: validUpload.payload,
     });
     expect(uploadRes.statusCode).toBe(201);
+    expect(uploadRes.json().attachment.originalName).toBe('holerite.pdf');
     const attachmentId = uploadRes.json().attachment.id;
 
     // 4. Download sem token -> 401
@@ -395,6 +412,7 @@ describe('Storage (Upload/Download) & 7-Day Proposal Expiration', () => {
       headers: { authorization: `Bearer ${clientAToken}` },
     });
     expect(ownerDownload.statusCode).toBe(200);
+    expect(ownerDownload.headers['x-content-type-options']).toBe('nosniff');
     expect(ownerDownload.rawPayload.equals(pdfBytes)).toBe(true);
 
     const analystDownload = await app.inject({
