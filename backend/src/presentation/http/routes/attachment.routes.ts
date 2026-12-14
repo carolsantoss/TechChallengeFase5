@@ -104,10 +104,12 @@ export function buildAttachmentRoutes(deps: AttachmentRoutesDeps) {
           actorRole: request.user.role,
         });
 
+        const safeDownloadName = result.attachment.originalName.replace(/[\x00-\x1f\x7f";\\\/]/g, '_');
         reply.header('Content-Type', result.contentType);
+        reply.header('X-Content-Type-Options', 'nosniff');
         reply.header(
           'Content-Disposition',
-          `attachment; filename="${result.attachment.originalName.replace(/"/g, '')}"`,
+          `attachment; filename="${safeDownloadName}"`,
         );
         return reply.send(result.stream);
       },

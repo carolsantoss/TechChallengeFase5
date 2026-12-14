@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import type { DocumentType, UserRole } from '../../../domain/enums.js';
 import {
   DomainError,
@@ -17,6 +18,50 @@ export const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 export const MAX_ATTACHMENT_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+
+function hasValidMagicBytes(mimeType: string, buffer: Buffer): boolean {
+  if (mimeType === 'application/pdf') {
+    // %PDF-
+    return (
+      buffer.byteLength >= 5 &&
+      buffer[0] === 0x25 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x44 &&
+      buffer[3] === 0x46 &&
+      buffer[4] === 0x2d
+    );
+  }
+  if (mimeType === 'image/jpeg') {
+    // FF D8 FF
+    return (
+      buffer.byteLength >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    );
+  }
+  if (mimeType === 'image/png') {
+    // 89 50 4E 47 0D 0A 1A 0A
+    return (
+      buffer.byteLength >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+  return false;
+}
+
+function sanitizeOriginalFilename(rawName: string): string {
+  const base = path.posix.basename(rawName.replace(/\\/g, '/'));
+  const cleaned = base.replace(/[\x00-\x1f\x7f";]/g, '').trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 180) : 'documento';
+}
 
 export class UploadAttachmentUseCase {
   constructor(
@@ -59,7 +104,15 @@ export class UploadAttachmentUseCase {
       );
     }
 
-    const safeName = params.originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!hasValidMagicBytes(params.mimeType, params.buffer)) {
+      throw new ValidationError(
+        'Conteúdo do arquivo não corresponde ao tipo MIME declarado',
+        'INVALID_FILE_SIGNATURE',
+      );
+    }
+
+    const sanitizedOriginalName = sanitizeOriginalFilename(params.originalName);
+    const safeName = sanitizedOriginalName.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageKey = `credit-requests/${params.creditRequestId}/${randomUUID()}-${safeName}`;
 
     await this.storageService.upload({
@@ -73,7 +126,7 @@ export class UploadAttachmentUseCase {
       uploadedById: params.actorId,
       docType: params.docType,
       storageKey,
-      originalName: params.originalName,
+      originalName: sanitizedOriginalName,
       mimeType: params.mimeType,
       sizeBytes: params.buffer.byteLength,
     });
