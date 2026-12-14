@@ -74,6 +74,17 @@ npm run build
 npm test
 ```
 
+## LGPD e Proteção de Dados
+
+- **Listagens e Perfis**: `UserPresenter` e `CreditRequestPresenter.toSummary` mascaram o CPF (`***.456.789-**`) e a renda mensal (`R$ ***,**`), além de nunca exporem `passwordHash`.
+- **Detalhe da Solicitação (`toDetail`)**: o campo `monthlyIncomeCents` é retornado em claro apenas na visualização individual autorizada (exclusivamente para o cliente dono da solicitação ou para um `ANALISTA`), pois o analista necessita do valor exato para conferir o comprometimento de renda de 30% durante a decisão de crédito.
+
+## Limitações Conhecidas (MVP)
+
+- **Atribuição de Analista**: o endpoint `PATCH /api/analyst/credit-requests/:id/assign` atribui a solicitação ao próprio analista autenticado (não há delegação direta para outro analista na interface).
+- **Atualização de Status**: não existe endpoint genérico de troca de status; todas as transições ocorrem por ações de negócio explícitas (`assign`, `request-documents`, `approve`, `reject`, `cancel`, `proposal/accept`, `proposal/reject`) validadas pela `StatusMachine`.
+- **Exclusão de Usuários**: usuários que participaram de alterações em `status_history` não podem ser excluídos fisicamente (`ON DELETE RESTRICT`) para preservar a integridade da trilha de auditoria.
+
 ## Guia Objetivo de Deploy em Cloud
 
 1. **Banco de Dados (PostgreSQL 16)**: provisione um banco PostgreSQL no **Render**, **Railway** ou **Neon** e copie a `DATABASE_URL`.

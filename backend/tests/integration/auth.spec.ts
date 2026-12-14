@@ -112,6 +112,19 @@ describe('Auth & Security Integration (/api/auth)', () => {
     expect(invalidCpfRes.statusCode).toBe(422);
     expect(invalidCpfRes.json().code).toBe('INVALID_CPF');
 
+    // Senha menor que 8 caracteres -> 400
+    const shortPasswordRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: {
+        name: 'João Teste',
+        cpf: '11144477735',
+        email: 'joao.senha@example.com',
+        password: '1234567',
+      },
+    });
+    expect(shortPasswordRes.statusCode).toBe(400);
+
     // CPF duplicado -> 409
     const dupCpfRes = await app.inject({
       method: 'POST',
