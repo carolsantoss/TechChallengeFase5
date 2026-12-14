@@ -672,8 +672,56 @@ describe('Credit APIs Integration (Cliente, Analista, Histórico, Dashboard)', (
   });
 
   it.skipIf(!process.env.RUN_PG_TRIGGER_TESTS)(
-    'blocks UPDATE and DELETE on status_history via PostgreSQL trigger',
+    'blocks UPDATE/DELETE on status_history via trigger and blocks deleting user referenced only by status_history (23503 status_history_changed_by_id_fkey)',
     async () => {
+      const uniqueCpf = () =>
+        String(Math.floor(10_000_000_000 + Math.random() * 89_999_999_999));
+
+      const client = await prisma.user.create({
+        data: {
+          name: 'PG Trigger Client',
+          cpf: uniqueCpf(),
+          email: `pg-client-${randomUUID()}@liberaai.com`,
+          passwordHash: 'hash',
+          role: 'CLIENTE',
+        },
+      });
+      const historyChanger = await prisma.user.create({
+        data: {
+          name: 'PG History Changer',
+          cpf: uniqueCpf(),
+          email: `pg-changer-${randomUUID()}@liberaai.com`,
+          passwordHash: 'hash',
+          role: 'ANALISTA',
+        },
+      });
+      const creditReq = await prisma.creditRequest.create({
+        data: {
+          clientId: client.id,
+          modality: 'EMPRESTIMO_PESSOAL',
+          purpose: 'Teste trigger e FK RESTRICT',
+          requestedAmountCents: 100_000n,
+          installments: 12,
+          monthlyIncomeCents: 500_000n,
+          estimatedInterestRate: 0.02,
+          estimatedInstallmentCents: 9_456n,
+          totalCostCents: 113_472n,
+          incomeCommitmentRatio: 0.0189,
+          incomeCommitmentAlert: false,
+          status: 'EM_ANALISE',
+        },
+      });
+      await prisma.statusHistory.create({
+        data: {
+          creditRequestId: creditReq.id,
+          previousStatus: 'SOLICITADA',
+          newStatus: 'EM_ANALISE',
+          changedById: historyChanger.id,
+          changedByLabel: historyChanger.name,
+          observation: 'Teste de imutabilidade e FK RESTRICT',
+        },
+      });
+
       await expect(
         prisma.$executeRawUnsafe(`UPDATE "status_history" SET observation = 'tampered'`),
       ).rejects.toThrow();
@@ -681,6 +729,20 @@ describe('Credit APIs Integration (Cliente, Analista, Histórico, Dashboard)', (
       await expect(
         prisma.$executeRawUnsafe(`DELETE FROM "status_history"`),
       ).rejects.toThrow();
+
+      let fkError: unknown;
+      try {
+        await prisma.$executeRaw`DELETE FROM "users" WHERE id = ${historyChanger.id}::uuid`;
+      } catch (err) {
+        fkError = err;
+      }
+
+      expect(fkError).toBeDefined();
+      const serializedError = JSON.stringify(fkError, (_k, v) =>
+        typeof v === 'bigint' ? v.toString() : v,
+      ) + String(fkError);
+      expect(serializedError).toContain('23503');
+      expect(serializedError).toContain('status_history_changed_by_id_fkey');
     },
   );
 });

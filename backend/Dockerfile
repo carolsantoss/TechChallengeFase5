@@ -21,4 +21,4 @@ COPY --from=builder /app/dist ./dist
 COPY prisma ./prisma
 
 EXPOSE 3333
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/presentation/server.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/presentation/server.js"]

@@ -19,7 +19,7 @@ export const registerBodySchema = z.object({
   name: z.string().trim().min(3, 'Nome deve ter ao menos 3 caracteres').max(120),
   cpf: z.string().trim().min(11, 'CPF inválido').max(14),
   email: z.string().trim().email('E-mail inválido'),
-  password: z.string().min(6, 'Senha deve ter ao menos 6 caracteres').max(100),
+  password: z.string().min(8, 'Senha deve ter ao menos 8 caracteres').max(100),
 });
 
 export const registerResponseSchema = z.object({
